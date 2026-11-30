@@ -6,10 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
-} from './runtime.js?v=6'
-import { Icon } from './icons.js?v=6'
-import { Markdown, copyText } from './markdown.js?v=6'
-import { cardHeight, cardTitle, cardWidth, plainPreview, truncate } from './model.js?v=6'
+} from './runtime.js?v=9'
+import { Icon } from './icons.js?v=9'
+import { Markdown, copyText } from './markdown.js?v=9'
+import { cardHeight, cardTitle, cardWidth, plainPreview, truncate } from './model.js?v=9'
 
 function typeIcon(type) {
   return type === 'note' ? 'note' : 'answer'
@@ -330,7 +330,22 @@ export function CardShell({ store, card, t, zoom }) {
       onPointerUp: endDrag,
       onPointerCancel: endDrag,
     },
-    h('div', { className: 'dc-card-type' }, h(Icon, { name: typeIcon(card.type), size: 14 }), h('span', null, typeLabel(card.type, t))),
+    h('div', { className: 'dc-card-header-top' },
+      h('div', { className: 'dc-card-type' }, h(Icon, { name: typeIcon(card.type), size: 14 }), h('span', null, typeLabel(card.type, t))),
+      h('div', { className: 'dc-card-header-actions' },
+        h('button', {
+          type: 'button',
+          className: 'dc-quote-button',
+          title: t('card.quoteCard'),
+          'aria-label': t('card.quoteCard'),
+          onClick: (event) => {
+            event.stopPropagation()
+            store.quoteCard(card)
+          },
+        }, h(Icon, { name: 'copy', size: 13 }), h('span', null, t('card.quoteCard'))),
+        h(CardMenu, { store, card, t }),
+      ),
+    ),
     h('div', { className: 'dc-card-heading' },
       h('div', { className: 'dc-card-title' }, cardTitle(card, t('card.untitled'))),
       h('div', { className: 'dc-card-subtitle' },
@@ -338,21 +353,6 @@ export function CardShell({ store, card, t, zoom }) {
         children > 0 ? ` · ${t('card.children', { count: children })}` : null,
         card.type === 'answer' ? ` · ${statusLabel(card, t)}` : null,
       ),
-    ),
-    h('div', { className: 'dc-card-header-actions' },
-      h('button', {
-        type: 'button',
-        className: 'dc-icon-button',
-        title: card.collapsed ? t('card.expand') : t('card.collapse'),
-        'aria-label': card.collapsed ? t('card.expand') : t('card.collapse'),
-        'aria-expanded': !card.collapsed,
-        onClick: (event) => {
-          event.stopPropagation()
-          store.select(card.id)
-          store.setCardCollapsed(card.id, !card.collapsed)
-        },
-      }, h(Icon, { name: card.collapsed ? 'expand' : 'collapse', size: 16 })),
-      h(CardMenu, { store, card, t }),
     ),
   ),
   card.collapsed ? h(CardPreview, { card, t }) : (card.type === 'note'

@@ -6,7 +6,7 @@
  * answer card, and the assistant response for that turn fills it. No separate
  * prompt endpoint or model loop is used.
  */
-import { extractReasoning, extractText } from './model.js?v=6'
+import { extractReasoning, extractText } from './model.js?v=9'
 
 const RECONNECT_DELAYS = [600, 1200, 2400, 4800, 8000]
 
@@ -159,16 +159,57 @@ export class CanvasSessionHub {
         break
       }
 
-      case 'user/message': {
+      case 'agent/inbox/spliced': {
+        // A user prompt lands in the next-turn inbox before its turn starts.
+        // Create its card here, while the author's selected card is still the
+        // intended parent, so queued prompts get cards too.
         if (!this.live || !this.store.active) break
+        if (data.target !== 'next-turn') break
+        const inserted = Array.isArray(data.inserted) ? data.inserted : []
+        for (const message of inserted) {
+          const source = message?.source
+          if (source?.kind !== 'user' && source?.kind !== 'user-rpc') continue
+          const question = extractText(message.content).trim()
+          if (question.length === 0 || question.startsWith('/')) continue
+          const requestId = typeof source.rpcId === 'string'
+            ? source.rpcId
+            : (typeof message.id === 'string' ? message.id : undefined)
+          if (requestId !== undefined && this.store.findCardByRequestId(requestId) !== undefined) continue
+          const cardId = this.store.createQuestionCard({
+            question,
+            requestId,
+            parentId: this.store.selection,
+            select: this.currentTurn === undefined,
+          })
+          this.awaiting.push(cardId)
+        }
+        break
+      }
+
+      case 'user/message': {
+        if (!this.live) break
         if (event.surfaceOp !== undefined && event.surfaceOp !== 'append') break
         const source = data.source
         if (source?.kind !== 'user' && source?.kind !== 'user-rpc') break
         const question = extractText(data.content).trim()
         if (question.length === 0 || question.startsWith('/')) break
+        const requestId = typeof source.rpcId === 'string'
+          ? source.rpcId
+          : (typeof data.id === 'string' ? data.id : undefined)
+        const existing = requestId === undefined ? undefined : this.store.findCardByRequestId(requestId)
+        if (existing !== undefined) {
+          // The card was created when the prompt entered the inbox. Its
+          // turn/start normally owns it already; only claim a still-free turn.
+          if (this.currentTurn !== undefined && !this.byTurn.has(this.currentTurn)) {
+            this.awaiting = this.awaiting.filter((id) => id !== existing.id)
+            this.assign(existing.id, this.currentTurn)
+          }
+          break
+        }
+        if (!this.store.active) break
         const cardId = this.store.createQuestionCard({
           question,
-          requestId: typeof source.rpcId === 'string' ? source.rpcId : undefined,
+          requestId,
           parentId: this.store.selection,
         })
         if (this.currentTurn !== undefined && !this.byTurn.has(this.currentTurn)) {

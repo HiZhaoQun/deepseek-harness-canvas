@@ -9,7 +9,7 @@
  */
 ;(() => {
 const APP_BASE = '/deepseek-canvas/assets/'
-const APP_VERSION = '6'
+const APP_VERSION = '9'
 
 window.__ModuleLoader__.load({
   id: 'deepseek-harness-canvas',

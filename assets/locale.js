@@ -1,11 +1,11 @@
 /**
  * Localized copy for Canvas mode.
  */
-import { useSyncExternalStore } from './runtime.js?v=6'
+import { useSyncExternalStore } from './runtime.js?v=9'
 
 // Versioned namespace: new keys must not be resolved from an older cached
 // registration of the same namespace.
-export const UI_NS = 'deepseekCanvasUiV2'
+export const UI_NS = 'deepseekCanvasUiV4'
 
 const EN = {
   'app.title': 'DeepSeek Canvas',
@@ -34,6 +34,18 @@ const EN = {
   'empty.desc': 'Canvas mode turns the normal conversation into connected cards. Type in the input box below to create a root card, or select an existing card to continue from it. Importing history is optional.',
   'empty.importRecent': 'Import recent chat',
   'empty.importAll': 'Import full history',
+  'import.title': 'Import conversations',
+  'import.description': 'Choose which turns to import; turns already on the board are marked.',
+  'import.selectAll': 'Select all',
+  'import.selected': '{count} selected',
+  'import.already': 'Imported',
+  'import.empty': 'There are no turns to import yet.',
+  'import.loading': 'Loading conversations…',
+  'import.failed': 'Could not load conversations: {message}',
+  'import.retry': 'Retry',
+  'import.confirm': 'Import selected ({count})',
+  'import.importing': 'Importing…',
+  'import.cancel': 'Cancel',
   'empty.note': 'New note',
 
   'card.answer': 'Answer',
@@ -45,6 +57,7 @@ const EN = {
   'card.collapse': 'Collapse',
   'card.copy': 'Copy content',
   'card.quote': 'Quote into input',
+  'card.quoteCard': 'Quote card',
   'card.newNote': 'New child note',
   'card.menu': 'Card actions',
   'card.delete': 'Delete card',
@@ -120,6 +133,18 @@ const ZH = {
   'empty.desc': '画布模式把普通对话变成相互连接的卡片。直接在下方输入框提问会创建根卡片；选中已有卡片再提问，回答会成为它的子卡片。历史对话可以按需导入。',
   'empty.importRecent': '导入最近对话',
   'empty.importAll': '导入全部历史',
+  'import.title': '导入对话',
+  'import.description': '选择要导入的对话轮次；已在画布上的轮次会标记。',
+  'import.selectAll': '全选',
+  'import.selected': '已选 {count} 轮',
+  'import.already': '已导入',
+  'import.empty': '当前没有可导入的对话。',
+  'import.loading': '正在加载对话…',
+  'import.failed': '无法加载对话：{message}',
+  'import.retry': '重试',
+  'import.confirm': '导入所选（{count}）',
+  'import.importing': '正在导入…',
+  'import.cancel': '取消',
   'empty.note': '新建笔记',
 
   'card.answer': '回答',
@@ -131,6 +156,7 @@ const ZH = {
   'card.collapse': '收起',
   'card.copy': '复制内容',
   'card.quote': '引用到输入框',
+  'card.quoteCard': '引用卡片',
   'card.newNote': '新建子笔记',
   'card.menu': '卡片操作',
   'card.delete': '删除卡片',

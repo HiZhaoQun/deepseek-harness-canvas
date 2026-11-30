@@ -12,14 +12,14 @@ import {
   CARD_MAX_ZOOM,
   CARD_MIN_ZOOM,
   CARD_WIDTH,
-  EXPANDED_HEIGHT,
-  EXPANDED_WIDTH,
   cardHeight,
   cardTitle,
   cardWidth,
   clamp,
   freePosition,
   groupHistory,
+  plainPreview,
+  questionText,
   quoteBlock,
   slotColumnAt,
   slotRowAt,
@@ -27,14 +27,41 @@ import {
   slotYAt,
   truncate,
   uid,
-} from './model.js?v=6'
-import { CanvasSessionHub } from './sessions.js?v=6'
+} from './model.js?v=9'
+import { CanvasSessionHub } from './sessions.js?v=9'
 
 const SAVE_DELAY = 350
 const SCROLL_SURFACES = ['body', 'reader']
 
 function storageKey(sessionId) {
   return `deepseek-canvas:v1:${sessionId}`
+}
+
+/**
+ * The composer's own insertQuote focuses the editor but can restore the stored
+ * selection at the start of the draft. After a quote lands, put the DOM caret
+ * at the very end of the composer so the user can keep typing after it.
+ */
+function focusComposerAtEnd() {
+  if (typeof document === 'undefined') return
+  const place = () => {
+    const active = document.activeElement
+    const element = active instanceof Element ? active.closest('[data-composer-input]') : null
+    if (element === null) return
+    element.focus({ preventScroll: true })
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    range.collapse(false)
+    const selection = window.getSelection()
+    if (selection === null) return
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => requestAnimationFrame(place))
+  } else {
+    setTimeout(place, 0)
+  }
 }
 
 /**
@@ -135,6 +162,12 @@ export class CanvasStore {
     this.notice = undefined
     this.helpOpen = false
     this.importing = false
+    this.importOpen = false
+    this.importLoading = false
+    this.importGroups = []
+    this.importSelected = new Set()
+    this.importError = undefined
+    this.importToken = 0
     this.inputActions = undefined
     this.saveTimer = undefined
     this.frame = undefined
@@ -173,35 +206,14 @@ export class CanvasStore {
   }
 
   /**
-   * Collapse or expand every card and remember the choice for new cards.
-   * Collapsing is position-preserving; expanding gives every card a free 2x2
-   * block so collapsed and expanded cards coexist on the same lattice.
+   * Collapse or expand every card. The card tile is always the same size; only
+   * the content switches between preview and full scroll.
    * @param {boolean} value
    */
   setCollapseAll(value) {
     const next = value === true
     if (this.collapseAll === next) return
     this.board.collapseAll = next
-    if (next === false && this.snapToGrid && this.cards.length > 0) {
-      const ordered = [...this.cards].sort((left, right) => (left.y - right.y) || (left.x - right.x))
-      const placed = []
-      for (const card of ordered) {
-        card.collapsed = false
-        const anchor = this.nearestFreeAnchor(
-          card.x,
-          card.y,
-          EXPANDED_WIDTH,
-          EXPANDED_HEIGHT,
-          undefined,
-          placed,
-        )
-        card.x = anchor.x
-        card.y = anchor.y
-        placed.push(card)
-      }
-      this.touch()
-      return
-    }
     for (const card of this.cards) card.collapsed = next
     this.touch()
   }
@@ -543,28 +555,25 @@ export class CanvasStore {
    * Position for a new card: below its parent, or near the viewport centre for
    * a root card. Free placement is used when snapping is off.
    * @param {object | undefined} parent
-   * @param {boolean} collapsed
    * @returns {{x: number, y: number}}
    */
-  placementFor(parent, collapsed) {
+  placementFor(parent) {
     if (!this.snapToGrid) {
       if (parent !== undefined) return this.childPosition(parent)
       const center = this.viewportCenter()
       return freePosition(this.cards, center.x, center.y)
     }
-    const width = collapsed ? CARD_WIDTH : EXPANDED_WIDTH
-    const height = collapsed ? CARD_HEIGHT : EXPANDED_HEIGHT
     if (parent !== undefined) {
       return this.nearestFreeAnchor(
         parent.x,
-        parent.y + cardHeight(parent) + CARD_GAP,
-        width,
-        height,
+        parent.y + CARD_HEIGHT + CARD_GAP,
+        CARD_WIDTH,
+        CARD_HEIGHT,
         undefined,
       )
     }
     const center = this.viewportCenter()
-    return this.nearestFreeAnchor(center.x, center.y, width, height, undefined)
+    return this.nearestFreeAnchor(center.x, center.y, CARD_WIDTH, CARD_HEIGHT, undefined)
   }
 
   /**
@@ -578,8 +587,8 @@ export class CanvasStore {
     const anchor = this.nearestFreeAnchor(
       card.x,
       card.y,
-      cardWidth(card),
-      cardHeight(card),
+      CARD_WIDTH,
+      CARD_HEIGHT,
       card.id,
     )
     if (Math.abs(anchor.x - card.x) < 1 && Math.abs(anchor.y - card.y) < 1) return
@@ -590,7 +599,6 @@ export class CanvasStore {
 
   /**
    * Move every card onto a free preset anchor, preserving reading order.
-   * Mixed collapsed and expanded cards are supported.
    */
   alignToSlots() {
     if (this.disposed) return
@@ -601,8 +609,8 @@ export class CanvasStore {
         const anchor = this.nearestFreeAnchor(
           card.x,
           card.y,
-          cardWidth(card),
-          cardHeight(card),
+          CARD_WIDTH,
+          CARD_HEIGHT,
           undefined,
           placed,
         )
@@ -718,25 +726,14 @@ export class CanvasStore {
   }
 
   /**
-   * Collapse or expand one card. Expanding needs a free 2x2 block, so the card
-   * may move to the nearest free one; collapsing keeps its position.
+   * Collapse or expand one card. The tile never changes size; only the content
+   * switches between preview and full scroll.
    * @param {string} cardId
    * @param {boolean} collapsed
    */
   setCardCollapsed(cardId, collapsed) {
     const card = this.cardById(cardId)
     if (card === undefined || card.collapsed === collapsed) return
-    if (collapsed === false && this.snapToGrid) {
-      const anchor = this.nearestFreeAnchor(
-        card.x,
-        card.y,
-        EXPANDED_WIDTH,
-        EXPANDED_HEIGHT,
-        card.id,
-      )
-      card.x = anchor.x
-      card.y = anchor.y
-    }
     card.collapsed = collapsed
     this.touch()
   }
@@ -748,11 +745,11 @@ export class CanvasStore {
     this.touchLive()
   }
 
-  createQuestionCard({ question, requestId, parentId }) {
+  createQuestionCard({ question, requestId, parentId, select = true }) {
     const resolvedParentId = typeof parentId === 'string' ? parentId : this.lastQuoteCardId
     const parent = typeof resolvedParentId === 'string' ? this.cardById(resolvedParentId) : undefined
     const collapsed = this.collapseAll
-    const position = this.placementFor(parent, collapsed)
+    const position = this.placementFor(parent)
     const card = this.addCard({
       type: 'answer',
       title: '',
@@ -766,7 +763,7 @@ export class CanvasStore {
       x: position.x,
       y: position.y,
     })
-    this.selection = card.id
+    if (select) this.selection = card.id
     this.lastQuoteCardId = undefined
     this.touch()
     return card.id
@@ -815,7 +812,7 @@ export class CanvasStore {
     const parent = typeof parentId === 'string' ? this.cardById(parentId) : undefined
     // A note is created to be typed into, so it starts expanded even when the
     // global collapse switch is on.
-    const position = this.placementFor(parent, false)
+    const position = this.placementFor(parent)
     const card = this.addCard({
       type: 'note',
       title: '',
@@ -855,7 +852,7 @@ export class CanvasStore {
       const actions = this.inputActions
       if (actions !== undefined && typeof actions.insertQuote === 'function') {
         if (actions.insertQuote(value) === true) {
-          actions.focus?.()
+          focusComposerAtEnd()
           this.setNotice('已引用到输入框', 'success')
           return true
         }
@@ -865,7 +862,7 @@ export class CanvasStore {
         && typeof actions.insertText === 'function') {
         const span = actions.captureInsertion()
         if (span !== undefined && actions.insertText(value, span) === true) {
-          actions.focus?.()
+          focusComposerAtEnd()
           this.setNotice('已引用到输入框', 'success')
           return true
         }
@@ -882,78 +879,163 @@ export class CanvasStore {
     }
   }
 
-  async importHistory(mode = 'recent') {
-    if (this.importing) return
-    this.importing = true
-    this.setNotice('正在导入当前对话…', 'info')
+  /**
+   * Open the history picker and load every importable turn. The picker shows
+   * a checkbox per turn; turns already on the board are marked and locked.
+   */
+  async openImportDialog() {
+    if (this.importLoading) return
+    this.closeReader()
+    this.importOpen = true
+    this.importLoading = true
+    this.importGroups = []
+    this.importSelected = new Set()
+    this.importError = undefined
+    const token = ++this.importToken
+    this.touch()
     try {
-      const records = await this.hub.loadHistory(mode)
-      const groups = groupHistory(records)
+      const records = await this.hub.loadHistory('all')
+      if (token !== this.importToken || !this.importOpen) return
       const existing = new Set(this.board.cards.map((card) => card.requestId).filter(Boolean))
-      const fresh = groups.filter((group) => group.requestId === undefined || !existing.has(group.requestId))
-      if (fresh.length === 0) {
-        this.setNotice('当前对话没有可导入的新消息', 'info')
-        return
-      }
-
-      let previous
-      let rootPosition
-      if (this.board.cards.length === 0) {
-        rootPosition = this.viewportCenter()
-      } else {
-        const maxX = Math.max(...this.board.cards.map((card) => card.x + cardWidth(card)))
-        const minY = Math.min(...this.board.cards.map((card) => card.y))
-        rootPosition = freePosition(this.board.cards, maxX + CARD_GAP + 56, minY)
-      }
-
-      for (const group of fresh) {
-        const parent = previous
-        const collapsed = this.collapseAll
-        let position
-        if (this.snapToGrid) {
-          const width = collapsed ? CARD_WIDTH : EXPANDED_WIDTH
-          const height = collapsed ? CARD_HEIGHT : EXPANDED_HEIGHT
-          position = this.nearestFreeAnchor(
-            parent === undefined ? rootPosition.x : parent.x,
-            parent === undefined
-              ? rootPosition.y
-              : parent.y + cardHeight(parent) + CARD_GAP,
-            width,
-            height,
-            undefined,
-          )
-        } else {
-          position = parent === undefined
-            ? rootPosition
-            : { x: parent.x, y: parent.y + cardHeight(parent) + 96 }
+      this.importGroups = groupHistory(records).map((group, index) => {
+        const key = group.requestId ?? `g-${index}`
+        return {
+          ...group,
+          key,
+          title: questionText(group.question) || group.question,
+          preview: plainPreview(group.content, 120),
+          alreadyImported: group.requestId !== undefined && existing.has(group.requestId),
         }
-        const card = this.addCard({
-          type: 'answer',
-          title: '',
-          question: group.question,
-          content: group.content,
-          reasoning: group.reasoning,
-          parentId: parent?.id ?? null,
-          requestId: group.requestId,
-          status: group.status,
-          imported: true,
-          collapsed,
-          x: position.x,
-          y: position.y,
-          createdAt: Date.now(),
-        })
-        previous = card
+      })
+      this.importSelected = new Set(
+        this.importGroups
+          .filter((group) => !group.alreadyImported)
+          .map((group) => group.key),
+      )
+    } catch (error) {
+      if (token === this.importToken && this.importOpen) {
+        this.importError = error?.message ?? String(error)
       }
-      this.selection = previous?.id
-      this.touch()
-      this.fit()
-      this.setNotice(`已导入 ${fresh.length} 轮对话`, 'success')
+    } finally {
+      if (token === this.importToken) {
+        this.importLoading = false
+        this.touch()
+      }
+    }
+  }
+
+  closeImportDialog() {
+    if (!this.importOpen && !this.importLoading) return
+    this.importToken += 1
+    this.importOpen = false
+    this.importLoading = false
+    this.importGroups = []
+    this.importSelected = new Set()
+    this.importError = undefined
+    this.touch()
+  }
+
+  /** @param {string} key */
+  toggleImportGroup(key) {
+    const group = this.importGroups.find((entry) => entry.key === key)
+    if (group === undefined || group.alreadyImported) return
+    if (this.importSelected.has(key)) this.importSelected.delete(key)
+    else this.importSelected.add(key)
+    this.touch()
+  }
+
+  /** @param {boolean} checked */
+  setAllImportGroups(checked) {
+    this.importSelected = checked === true
+      ? new Set(this.importGroups.filter((group) => !group.alreadyImported).map((group) => group.key))
+      : new Set()
+    this.touch()
+  }
+
+  /** Import the checked turns as one linear chain, in chronological order. */
+  confirmImport() {
+    if (this.importing || this.importLoading) return
+    const selected = this.importGroups.filter(
+      (group) => !group.alreadyImported && this.importSelected.has(group.key),
+    )
+    if (selected.length === 0) return
+    this.importOpen = false
+    this.importGroups = []
+    this.importSelected = new Set()
+    this.importError = undefined
+    this.importing = true
+    this.touch()
+    try {
+      const count = this.importGroupsIntoBoard(selected)
+      if (count === 0) this.setNotice('当前对话没有可导入的新消息', 'info')
+      else this.setNotice(`已导入 ${count} 轮对话`, 'success')
     } catch (error) {
       this.setNotice(error?.message ?? String(error), 'error')
     } finally {
       this.importing = false
       this.touch(false)
     }
+  }
+
+  /**
+   * @param {Array<{question:string, content:string, reasoning:string, requestId?:string, status:string}>} groups
+   * @returns {number} imported count
+   */
+  importGroupsIntoBoard(groups) {
+    const existing = new Set(this.board.cards.map((card) => card.requestId).filter(Boolean))
+    const fresh = groups.filter(
+      (group) => group.requestId === undefined || !existing.has(group.requestId),
+    )
+    if (fresh.length === 0) return 0
+
+    let previous
+    let rootPosition
+    if (this.board.cards.length === 0) {
+      rootPosition = this.viewportCenter()
+    } else {
+      const maxX = Math.max(...this.board.cards.map((card) => card.x + cardWidth(card)))
+      const minY = Math.min(...this.board.cards.map((card) => card.y))
+      rootPosition = freePosition(this.board.cards, maxX + CARD_GAP + 56, minY)
+    }
+
+    for (const group of fresh) {
+      const parent = previous
+      const collapsed = this.collapseAll
+      let position
+      if (this.snapToGrid) {
+        position = this.nearestFreeAnchor(
+          parent === undefined ? rootPosition.x : parent.x,
+          parent === undefined ? rootPosition.y : parent.y + CARD_HEIGHT + CARD_GAP,
+          CARD_WIDTH,
+          CARD_HEIGHT,
+          undefined,
+        )
+      } else {
+        position = parent === undefined
+          ? rootPosition
+          : { x: parent.x, y: parent.y + CARD_HEIGHT + 96 }
+      }
+      const card = this.addCard({
+        type: 'answer',
+        title: '',
+        question: group.question,
+        content: group.content,
+        reasoning: group.reasoning,
+        parentId: parent?.id ?? null,
+        requestId: group.requestId,
+        status: group.status,
+        imported: true,
+        collapsed,
+        x: position.x,
+        y: position.y,
+        createdAt: Date.now(),
+      })
+      previous = card
+    }
+    this.selection = previous?.id
+    this.touch()
+    this.fit()
+    return fresh.length
   }
 
   deleteCard(cardId) {

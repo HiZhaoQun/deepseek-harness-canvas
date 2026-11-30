@@ -11,19 +11,18 @@ import {
   useId,
   useRef,
   useSyncExternalStore,
-} from './runtime.js?v=6'
-import { CanvasStore } from './store.js?v=6'
-import { registerUiLocale, useT } from './locale.js?v=6'
-import { CardShell, ReaderOverlay } from './cards.js?v=6'
-import { Icon } from './icons.js?v=6'
+} from './runtime.js?v=9'
+import { CanvasStore } from './store.js?v=9'
+import { registerUiLocale, useT } from './locale.js?v=9'
+import { CardShell, ReaderOverlay } from './cards.js?v=9'
+import { Icon } from './icons.js?v=9'
 import {
   CanvasControls,
-  CanvasHint,
   EmptyState,
-  ModeBar,
+  ImportDialog,
   Toast,
-} from './ask.js?v=6'
-import { CSS } from './styles.js?v=6'
+} from './ask.js?v=9'
+import { CSS } from './styles.js?v=9'
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -38,7 +37,7 @@ import {
   slotRowAt,
   slotXAt,
   slotYAt,
-} from './model.js?v=6'
+} from './model.js?v=9'
 
 // Kept on globalThis so a client hot reload reuses the same store and
 // observer. A module-local map would leave the old hub alive with an old
@@ -132,9 +131,7 @@ function SlotGrid({ store }) {
   if (card === undefined || !store.snapToGrid) return null
   const viewport = store.viewport
   const zoom = viewport.zoom
-  const sizeWidth = cardWidth(card)
-  const sizeHeight = cardHeight(card)
-  const target = store.nearestFreeAnchor(card.x, card.y, sizeWidth, sizeHeight, card.id)
+  const target = store.nearestFreeAnchor(card.x, card.y, CARD_WIDTH, CARD_HEIGHT, card.id)
   const left = -viewport.x / zoom
   const top = -viewport.y / zoom
   const right = left + store.size.width / zoom
@@ -169,15 +166,15 @@ function SlotGrid({ store }) {
       }))
     }
   }
-  // The magnetic target: the nearest free anchor at the dragged card's size.
+  // The magnetic target: the nearest free preset slot.
   slots.push(h('div', {
     key: 'target',
     className: 'dc-slot dc-slot-target dc-slot-block',
     style: {
       left: `${target.x * zoom + viewport.x}px`,
       top: `${target.y * zoom + viewport.y}px`,
-      width: `${sizeWidth * zoom}px`,
-      height: `${sizeHeight * zoom}px`,
+      width: `${CARD_WIDTH * zoom}px`,
+      height: `${CARD_HEIGHT * zoom}px`,
     },
   }))
   return h('div', { className: 'dc-slots', 'aria-hidden': true }, slots)
@@ -443,10 +440,9 @@ function CanvasBoard({ store, t, pendingInteraction, onOpenChat }) {
     )
     : null,
   h(CanvasControls, { store, t }),
-  h(ModeBar, { store, t }),
-  h(CanvasHint, { store, t }),
   h(Toast, { store }),
   h(ReaderOverlay, { store, t }),
+  h(ImportDialog, { store, t }),
   )
 }
 

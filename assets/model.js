@@ -3,14 +3,11 @@
  */
 
 export const CARD_WIDTH = 472
-// Collapsed card: title only, 4:3.
+// Every card is one 4:3 tile; collapsing only switches its content between a
+// preview and the full scrollable answer.
 export const CARD_HEIGHT = 354
 // Gap between cards on the preset lattice.
 export const CARD_GAP = 64
-// Expanded card: two collapsed cards plus the gap between them, so it occupies
-// exactly a 2x2 block of preset slots.
-export const EXPANDED_WIDTH = CARD_WIDTH * 2 + CARD_GAP
-export const EXPANDED_HEIGHT = CARD_HEIGHT * 2 + CARD_GAP
 export const CARD_MIN_ZOOM = 0.25
 export const CARD_MAX_ZOOM = 2.5
 export const BOARD_VERSION = 2
@@ -42,11 +39,33 @@ export function normalizeTitle(value, fallback) {
   return text.length > 0 ? text.slice(0, 160) : fallback
 }
 
+/**
+ * The user's own question without the quoted card content. Quoted blocks are
+ * `>` lines in the sent message, and the quote heading is a standalone
+ * `【...】` line; both are skipped so the card title identifies the prompt the
+ * user actually typed.
+ * @param {string} question
+ * @returns {string}
+ */
+export function questionText(question) {
+  const lines = String(question ?? '').split(/\r?\n/)
+  const kept = []
+  for (const line of lines) {
+    if (/^\s*>/.test(line)) continue
+    if (/^\s*【[^】]*】\s*$/.test(line)) continue
+    const text = line.replace(/^\s*【[^】]*】\s*/, '').trim()
+    if (text.length > 0) kept.push(text)
+    else if (kept.length > 0) kept.push('')
+  }
+  const cleaned = kept.join('\n').trim()
+  return cleaned.length > 0 ? cleaned : String(question ?? '').trim()
+}
+
 export function cardTitle(card, fallback = 'Untitled') {
   if (card === undefined || card === null) return fallback
   if (typeof card.title === 'string' && card.title.trim().length > 0) return card.title.trim()
   if (card.type === 'answer' && typeof card.question === 'string') {
-    return card.question.trim() || fallback
+    return questionText(card.question) || fallback
   }
   return fallback
 }
@@ -206,13 +225,12 @@ export function slotRowAt(y) {
 }
 
 /**
- * Footprint of a card. Collapsed cards are one 4:3 slot; expanded cards span a
- * 2x2 slot block.
+ * Card footprint. All cards use the same 4:3 tile in both content states.
  * @param {{collapsed?: boolean}} card
  * @returns {number}
  */
 export function cardWidth(card) {
-  return card?.collapsed === false ? EXPANDED_WIDTH : CARD_WIDTH
+  return CARD_WIDTH
 }
 
 /**
@@ -220,7 +238,7 @@ export function cardWidth(card) {
  * @returns {number}
  */
 export function cardHeight(card) {
-  return card?.collapsed === false ? EXPANDED_HEIGHT : CARD_HEIGHT
+  return CARD_HEIGHT
 }
 
 /**

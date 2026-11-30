@@ -1,40 +1,6 @@
-/** Floating canvas chrome: toolbar, zoom, history import, mode indicator. */
-import { h } from './runtime.js?v=6'
-import { Icon } from './icons.js?v=6'
-import { cardTitle, formatNumber, truncate } from './model.js?v=6'
-
-function ImportMenu({ store, t }) {
-  return h('details', { className: 'dc-import' },
-    h('summary', {
-      className: 'dc-tool-button dc-controls-button',
-      title: t('toolbar.import'),
-      'aria-label': t('toolbar.import'),
-      'aria-disabled': store.importing,
-    }, h(Icon, { name: 'download', size: 15 }), h('span', null, store.importing ? t('toolbar.importing') : t('toolbar.import'))),
-    h('div', { className: 'dc-menu-popover', role: 'menu' },
-      h('button', {
-        type: 'button',
-        className: 'dc-menu-item',
-        disabled: store.importing,
-        onClick: (event) => {
-          const details = event.currentTarget.closest('details')
-          if (details !== null) details.open = false
-          store.importHistory('recent')
-        },
-      }, t('toolbar.importRecent')),
-      h('button', {
-        type: 'button',
-        className: 'dc-menu-item',
-        disabled: store.importing,
-        onClick: (event) => {
-          const details = event.currentTarget.closest('details')
-          if (details !== null) details.open = false
-          store.importHistory('all')
-        },
-      }, t('toolbar.importAll')),
-    ),
-  )
-}
+/** Floating canvas chrome: toolbar, zoom, history import, empty state, toast. */
+import { h, useEffect, useRef } from './runtime.js?v=9'
+import { Icon } from './icons.js?v=9'
 
 function SwitchRow({ icon, label, checked, onChange }) {
   return h('button', {
@@ -81,7 +47,14 @@ export function CanvasControls({ store, t }) {
       }, h(Icon, { name: 'chevronRight', size: 15 })),
     ),
     h('div', { className: 'dc-controls-sep' }),
-    h(ImportMenu, { store, t }),
+    h('button', {
+      type: 'button',
+      className: 'dc-tool-button dc-controls-button',
+      title: t('toolbar.import'),
+      'aria-label': t('toolbar.import'),
+      disabled: store.importing || store.importLoading,
+      onClick: () => store.openImportDialog(),
+    }, h(Icon, { name: 'download', size: 15 }), h('span', null, store.importLoading || store.importing ? t('toolbar.importing') : t('toolbar.import'))),
     h('button', {
       type: 'button',
       className: 'dc-tool-button dc-controls-button',
@@ -144,20 +117,6 @@ export function CanvasControls({ store, t }) {
   )
 }
 
-export function ModeBar({ store, t }) {
-  const card = store.selection === undefined ? undefined : store.cardById(store.selection)
-  return h('div', { className: 'dc-mode-bar', role: 'status' },
-    h(Icon, { name: card === undefined ? 'spark' : card.type === 'note' ? 'note' : 'answer', size: 14 }),
-    card === undefined
-      ? h('span', null, t('mode.none'))
-      : h('span', { className: 'dc-mode-current' },
-        t('mode.current', { title: truncate(cardTitle(card, t('card.untitled')), 42) }),
-        card.type === 'note' ? h('span', { className: 'dc-mode-extra' }, t('mode.noteHint')) : null,
-      ),
-    h('span', { className: 'dc-mode-hint' }, t('mode.hint')),
-  )
-}
-
 export function EmptyState({ t, store }) {
   return h('div', { className: 'dc-empty' },
     h('div', { className: 'dc-empty-mark' }, h(Icon, { name: 'spark', size: 28 })),
@@ -167,9 +126,9 @@ export function EmptyState({ t, store }) {
       h('button', {
         type: 'button',
         className: 'dc-primary-button',
-        disabled: store.importing,
-        onClick: () => store.importHistory('recent'),
-      }, h(Icon, { name: 'download', size: 15 }), t('empty.importRecent')),
+        disabled: store.importing || store.importLoading,
+        onClick: () => store.openImportDialog(),
+      }, h(Icon, { name: 'download', size: 15 }), t('import.title')),
       h('button', {
         type: 'button',
         className: 'dc-secondary-button',
@@ -179,17 +138,122 @@ export function EmptyState({ t, store }) {
   )
 }
 
-export function CanvasHint({ store, t }) {
-  return h('div', { className: 'dc-hint', role: 'note' },
-    h('span', null, t('hint.pan')),
-    h('span', { className: 'dc-dot' }, '·'),
-    h('span', null, t('hint.zoom')),
-    h('span', { className: 'dc-dot' }, '·'),
-    h('span', null, t('hint.select')),
-    h('span', { className: 'dc-dot' }, '·'),
-    h('span', null, t('hint.reader')),
-    h('span', { className: 'dc-dot' }, '·'),
-    h('span', null, t('hint.cards', { count: formatNumber(store.cards.length) })),
+export function ImportDialog({ store, t }) {
+  const selectAllRef = useRef(null)
+  const groups = store.importGroups
+  const selectable = groups.filter((group) => !group.alreadyImported)
+  const selectedCount = selectable.filter((group) => store.importSelected.has(group.key)).length
+  const allSelected = selectable.length > 0 && selectedCount === selectable.length
+  const someSelected = selectedCount > 0 && !allSelected
+
+  useEffect(() => {
+    if (selectAllRef.current !== null) selectAllRef.current.indeterminate = someSelected
+  }, [someSelected])
+
+  useEffect(() => {
+    if (!store.importOpen) return undefined
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      store.closeImportDialog()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [store, store.importOpen])
+
+  if (!store.importOpen) return null
+  const close = () => store.closeImportDialog()
+  const error = store.importError
+
+  return h('div', {
+    className: 'dc-import-backdrop',
+    onClick: (event) => { if (event.target === event.currentTarget) close() },
+  },
+  h('div', {
+    className: 'dc-import-dialog',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': t('import.title'),
+  },
+  h('div', { className: 'dc-import-header' },
+    h('div', { className: 'dc-import-header-text' },
+      h('div', { className: 'dc-import-title' }, t('import.title')),
+      h('div', { className: 'dc-import-description' }, t('import.description')),
+    ),
+    h('button', {
+      type: 'button',
+      className: 'dc-icon-button',
+      title: t('import.cancel'),
+      'aria-label': t('import.cancel'),
+      onClick: close,
+    }, h(Icon, { name: 'close', size: 16 })),
+  ),
+  store.importLoading
+    ? h('div', { className: 'dc-import-loading', role: 'status' },
+      h('span', { className: 'dc-spinner' }),
+      h('span', null, t('import.loading')),
+    )
+    : error !== undefined
+      ? h('div', { className: 'dc-import-error', role: 'alert' },
+        h('div', null, t('import.failed', { message: error })),
+        h('div', { className: 'dc-import-error-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dc-secondary-button',
+            onClick: () => store.openImportDialog(),
+          }, t('import.retry')),
+        ),
+      )
+      : groups.length === 0
+        ? h('div', { className: 'dc-import-empty' }, t('import.empty'))
+        : h('div', { className: 'dc-import-body' },
+          h('label', { className: 'dc-import-selectall' },
+            h('input', {
+              ref: selectAllRef,
+              type: 'checkbox',
+              checked: allSelected,
+              disabled: selectable.length === 0,
+              onChange: (event) => store.setAllImportGroups(event.target.checked),
+            }),
+            h('span', null, t('import.selectAll')),
+            h('span', { className: 'dc-import-count' }, t('import.selected', { count: selectedCount })),
+          ),
+          h('div', { className: 'dc-import-list' },
+            groups.map((group) => h('label', {
+              key: group.key,
+              className: `dc-import-row${group.alreadyImported ? ' dc-import-row-done' : ''}`,
+            },
+            h('input', {
+              type: 'checkbox',
+              checked: store.importSelected.has(group.key),
+              disabled: group.alreadyImported,
+              onChange: () => store.toggleImportGroup(group.key),
+            }),
+            h('span', { className: 'dc-import-row-main' },
+              h('span', { className: 'dc-import-row-title' }, group.title),
+              group.preview.length > 0
+                ? h('span', { className: 'dc-import-row-preview' }, group.preview)
+                : null,
+            ),
+            group.alreadyImported
+              ? h('span', { className: 'dc-import-row-tag' }, t('import.already'))
+              : null,
+            )),
+          ),
+        ),
+  h('div', { className: 'dc-import-footer' },
+    h('button', { type: 'button', className: 'dc-secondary-button', onClick: close }, t('import.cancel')),
+    !store.importLoading && error === undefined && groups.length > 0
+      ? h('button', {
+        type: 'button',
+        className: 'dc-primary-button',
+        disabled: store.importing || selectedCount === 0,
+        onClick: () => store.confirmImport(),
+      }, store.importing ? t('import.importing') : t('import.confirm', { count: selectedCount }))
+      : null,
+  ),
+  ),
   )
 }
 
