@@ -6,10 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
-} from './runtime.js?v=9'
-import { Icon } from './icons.js?v=9'
-import { Markdown, copyText } from './markdown.js?v=9'
-import { cardHeight, cardTitle, cardWidth, plainPreview, truncate } from './model.js?v=9'
+} from './runtime.js?v=10'
+import { Icon } from './icons.js?v=10'
+import { Markdown, copyText } from './markdown.js?v=10'
+import { cardHeight, cardTitle, cardWidth, plainPreview, truncate } from './model.js?v=10'
 
 function typeIcon(type) {
   return type === 'note' ? 'note' : 'answer'
@@ -101,15 +101,6 @@ function CardMenu({ store, card, t }) {
           store.openReader(card.id)
         },
       }, h(Icon, { name: 'expand', size: 14 }), t('card.read')),
-      h('button', {
-        type: 'button',
-        className: 'dc-menu-item',
-        disabled: !hasText,
-        onClick: (event) => {
-          closeDetails(event)
-          store.quoteCard(card)
-        },
-      }, h(Icon, { name: 'copy', size: 14 }), t('card.quote')),
       h('button', {
         type: 'button',
         className: 'dc-menu-item',
@@ -240,6 +231,15 @@ export function CardShell({ store, card, t, zoom }) {
   const dragRef = useRef(undefined)
   const parent = card.parentId === null ? undefined : store.cardById(card.parentId)
   const children = store.childrenOf(card.id).length
+  const searchQuery = store.searchQuery.trim()
+  const searchActive = store.searchOpen && searchQuery.length > 0
+  const searchMatch = searchActive && store.cardMatchesSearch(card, searchQuery)
+  const subtitleParts = []
+  if (parent !== undefined) {
+    subtitleParts.push(t('card.parent', { title: truncate(cardTitle(parent, t('card.untitled')), 48) }))
+  }
+  if (children > 0) subtitleParts.push(t('card.children', { count: children }))
+  if (card.type === 'answer' && card.status !== 'done') subtitleParts.push(statusLabel(card, t))
 
   const onHeaderPointerDown = (event) => {
     if (event.button !== 0) return
@@ -308,7 +308,7 @@ export function CardShell({ store, card, t, zoom }) {
 
   return h('div', { className: 'dc-card-anchor', style: anchorStyle },
     h('article', {
-      className: `dc-card dc-card-${card.type}${selected ? ' dc-card-selected' : ''}${card.collapsed ? ' dc-card-collapsed' : ''}${dragging ? ' dc-card-dragging' : ''}`,
+      className: `dc-card dc-card-${card.type}${selected ? ' dc-card-selected' : ''}${card.collapsed ? ' dc-card-collapsed' : ''}${dragging ? ' dc-card-dragging' : ''}${searchActive ? (searchMatch ? ' dc-card-search-match' : ' dc-card-search-dim') : ''}`,
       style: surfaceStyle,
       'data-card-id': card.id,
       'aria-label': `${typeLabel(card.type, t)}: ${cardTitle(card, t('card.untitled'))}`,
@@ -348,11 +348,9 @@ export function CardShell({ store, card, t, zoom }) {
     ),
     h('div', { className: 'dc-card-heading' },
       h('div', { className: 'dc-card-title' }, cardTitle(card, t('card.untitled'))),
-      h('div', { className: 'dc-card-subtitle' },
-        parent !== undefined ? t('card.parent', { title: truncate(cardTitle(parent, t('card.untitled')), 48) }) : null,
-        children > 0 ? ` · ${t('card.children', { count: children })}` : null,
-        card.type === 'answer' ? ` · ${statusLabel(card, t)}` : null,
-      ),
+      subtitleParts.length > 0
+        ? h('div', { className: 'dc-card-subtitle' }, subtitleParts.join(' · '))
+        : null,
     ),
   ),
   card.collapsed ? h(CardPreview, { card, t }) : (card.type === 'note'
@@ -381,6 +379,13 @@ export function ReaderOverlay({ store, t }) {
     'aria-label': cardTitle(card, t('card.untitled')),
     'data-card-id': card.id,
   },
+    h('button', {
+      type: 'button',
+      className: 'dc-reader-close',
+      title: t('common.close'),
+      'aria-label': t('common.close'),
+      onClick: () => store.closeReader(),
+    }, h(Icon, { name: 'close', size: 16 })),
     h('div', {
       ref: reading.ref,
       onScroll: reading.onScroll,

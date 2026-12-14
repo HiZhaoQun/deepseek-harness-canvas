@@ -79,7 +79,7 @@
     {
       id: 'c3', type: 'answer', parentId: 'c1', x: 608, y: 490, collapsed: true, status: 'done',
       question: '为什么要默认折叠成 4:3 瓦片？',
-      content: '# 折叠的意义\n\n长会话里同时展开十几张卡片，浏览器要同时排版十几份 Markdown。\n\n- 折叠卡固定 `472 × 354`，只渲染标题和纯文本预览\n- 流式回答在折叠状态下不重绘\n- 展开卡是 `1008 × 772`，正好占 2×2 个槽位\n\n展开一张卡时，画布会自动找最近的空 2×2 区域，不会压到邻居。',
+      content: '# 折叠的意义\n\n长会话里同时展开十几张卡片，浏览器要同时排版十几份 Markdown。\n\n- 折叠卡固定 `472 × 354`，只渲染标题和纯文本预览\n- 流式回答在折叠状态下不重绘\n- 展开只切换正文，卡片尺寸和槽位不变\n\n一张卡就是一个阅读单元，不需要放大成 2×2 也能读。',
     },
     {
       id: 'c4', type: 'note', parentId: 'c1', x: 1144, y: 490, collapsed: true, status: 'done',
@@ -110,7 +110,7 @@
   }
   localStorage.setItem(storageKey, JSON.stringify(board))
 
-  const { CanvasView } = await import('/assets/app.js?v=6')
+  const { CanvasView } = await import('/assets/app.js?v=10')
 
   const root = ReactDOM.createRoot(document.getElementById('root'))
   root.render(React.createElement(CanvasView, {
@@ -138,8 +138,8 @@
     const store = storeOf()
     const card = store.cardById(cardId)
     if (card === undefined) return
-    const width = card.collapsed === false ? 1008 : 472
-    const height = card.collapsed === false ? 772 : 354
+    const width = 472
+    const height = 354
     const { width: canvasWidth, height: canvasHeight } = store.size
     const x = canvasWidth / 2 - (card.x + width / 2) * zoom
     const y = canvasHeight / 2 - (card.y + height / 2) * zoom
@@ -151,6 +151,9 @@
   // previous capture leaks into the next one.
   function resetView(store) {
     store.closeReader()
+    store.closeSearch()
+    store.closeImportDialog()
+    store.setHelpOpen(false)
     store.setDraggingCard(undefined)
     store.select(undefined)
     for (const card of store.cards) store.setCardCollapsed(card.id, true)
@@ -205,6 +208,33 @@
       resetView(store)
       store.setControlsOpen(true)
       store.fit()
+      await waitFrames()
+    },
+    async search() {
+      const store = storeOf()
+      resetView(store)
+      store.setControlsOpen(true)
+      store.fit()
+      store.openSearch()
+      store.setSearchQuery('卡片')
+      await waitFrames()
+    },
+    async import() {
+      const store = storeOf()
+      resetView(store)
+      store.setControlsOpen(true)
+      store.fit()
+      store.importOpen = true
+      store.importLoading = false
+      store.importError = undefined
+      store.importGroups = [
+        { key: 'a', title: '这个插件是怎么把对话变成卡片的？', preview: '发送消息时，画布先插入一张等待卡片，回答到达后写入同一张卡片。', alreadyImported: true },
+        { key: 'b', title: '父子卡片之间那条连线是什么意思？', preview: '选中一张卡片再提问，新的回答会成为它的子卡片。', alreadyImported: false },
+        { key: 'c', title: '为什么要默认折叠成 4:3 瓦片？', preview: '长会话里同时展开十几张卡片，浏览器要同时排版十几份 Markdown。', alreadyImported: false },
+        { key: 'd', title: '画布数据存在哪里？', preview: '按会话存在浏览器 localStorage。', alreadyImported: false },
+      ]
+      store.importSelected = new Set(['b', 'c', 'd'])
+      store.touch()
       await waitFrames()
     },
   }

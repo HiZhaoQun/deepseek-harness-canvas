@@ -11,18 +11,19 @@ import {
   useId,
   useRef,
   useSyncExternalStore,
-} from './runtime.js?v=9'
-import { CanvasStore } from './store.js?v=9'
-import { registerUiLocale, useT } from './locale.js?v=9'
-import { CardShell, ReaderOverlay } from './cards.js?v=9'
-import { Icon } from './icons.js?v=9'
+} from './runtime.js?v=10'
+import { CanvasStore } from './store.js?v=10'
+import { registerUiLocale, useT } from './locale.js?v=10'
+import { CardShell, ReaderOverlay } from './cards.js?v=10'
+import { Icon } from './icons.js?v=10'
 import {
   CanvasControls,
   EmptyState,
   ImportDialog,
+  SearchBar,
   Toast,
-} from './ask.js?v=9'
-import { CSS } from './styles.js?v=9'
+} from './ask.js?v=10'
+import { CSS } from './styles.js?v=10'
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -37,7 +38,7 @@ import {
   slotRowAt,
   slotXAt,
   slotYAt,
-} from './model.js?v=9'
+} from './model.js?v=10'
 
 // Kept on globalThis so a client hot reload reuses the same store and
 // observer. A module-local map would leave the old hub alive with an old
@@ -209,6 +210,10 @@ function CanvasBoard({ store, t, pendingInteraction, onOpenChat }) {
           store.closeReader()
           return
         }
+        if (store.searchOpen) {
+          store.closeSearch()
+          return
+        }
         if (store.helpOpen) {
           store.setHelpOpen(false)
           return
@@ -240,7 +245,7 @@ function CanvasBoard({ store, t, pendingInteraction, onOpenChat }) {
     const onWheel = (event) => {
       const target = event.target
       if (!(target instanceof Element)) return
-      if (target.closest('.dc-controls, .dc-mode-bar, .dc-help-popover, .dc-menu-popover, .dc-reader-backdrop, textarea, input, select')) {
+      if (target.closest('.dc-controls, .dc-search, .dc-help-popover, .dc-menu-popover, .dc-reader-backdrop, textarea, input, select')) {
         return
       }
       const cardElement = target.closest('.dc-card')
@@ -266,7 +271,7 @@ function CanvasBoard({ store, t, pendingInteraction, onOpenChat }) {
     if (event.button !== 0) return
     const target = event.target
     if (!(target instanceof Element)) return
-    if (target.closest('.dc-controls, .dc-mode-bar, .dc-help-popover, .dc-menu-popover, .dc-reader-backdrop, .dc-pending, button, summary, a, input, textarea, select, [contenteditable="true"]')) {
+    if (target.closest('.dc-controls, .dc-search, .dc-help-popover, .dc-menu-popover, .dc-reader-backdrop, .dc-pending, button, summary, a, input, textarea, select, [contenteditable="true"]')) {
       return
     }
     const root = rootRef.current
@@ -362,7 +367,7 @@ function CanvasBoard({ store, t, pendingInteraction, onOpenChat }) {
   const onMouseUp = (event) => {
     const root = rootRef.current
     if (root === null) return
-    if (event.target instanceof Element && event.target.closest('.dc-controls, .dc-menu-popover, .dc-mode-bar, .dc-reader-header, .dc-reader-footer, input, textarea')) return
+    if (event.target instanceof Element && event.target.closest('.dc-controls, .dc-search, .dc-menu-popover, .dc-reader-header, .dc-reader-footer, input, textarea')) return
     if (event.target instanceof Element
       && event.target.closest('.dc-reader-backdrop') !== null
       && event.target.closest('.dc-reader-body') === null) return
@@ -440,6 +445,7 @@ function CanvasBoard({ store, t, pendingInteraction, onOpenChat }) {
     )
     : null,
   h(CanvasControls, { store, t }),
+  h(SearchBar, { store, t }),
   h(Toast, { store }),
   h(ReaderOverlay, { store, t }),
   h(ImportDialog, { store, t }),

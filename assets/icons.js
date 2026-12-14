@@ -1,5 +1,5 @@
 /** Small inline icon set for the canvas. All icons inherit currentColor. */
-import { h } from './runtime.js?v=9'
+import { h } from './runtime.js?v=10'
 
 const PATHS = {
   upload: [
@@ -58,6 +58,10 @@ const PATHS = {
     ['circle', { cx: 12, cy: 12, r: 9 }],
     ['path', { d: 'M9.5 9a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.2 1-1.2 1.8' }],
     ['path', { d: 'M12 17h.01' }],
+  ],
+  search: [
+    ['circle', { cx: 11, cy: 11, r: 6.5 }],
+    ['path', { d: 'm16 16 4.5 4.5' }],
   ],
   plus: [['path', { d: 'M12 5v14M5 12h14' }]],
   minus: [['path', { d: 'M5 12h14' }]],

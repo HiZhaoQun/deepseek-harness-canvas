@@ -27,8 +27,8 @@ import {
   slotYAt,
   truncate,
   uid,
-} from './model.js?v=9'
-import { CanvasSessionHub } from './sessions.js?v=9'
+} from './model.js?v=10'
+import { CanvasSessionHub } from './sessions.js?v=10'
 
 const SAVE_DELAY = 350
 const SCROLL_SURFACES = ['body', 'reader']
@@ -161,6 +161,9 @@ export class CanvasStore {
     this.draggingCardId = undefined
     this.notice = undefined
     this.helpOpen = false
+    this.searchOpen = false
+    this.searchQuery = ''
+    this.searchIndex = -1
     this.importing = false
     this.importOpen = false
     this.importLoading = false
@@ -678,6 +681,79 @@ export class CanvasStore {
 
   setHelpOpen(value) {
     this.helpOpen = value
+    this.touch(false)
+  }
+
+  openSearch() {
+    this.helpOpen = false
+    this.searchOpen = true
+    this.searchQuery = ''
+    this.searchIndex = -1
+    this.touch(false)
+  }
+
+  closeSearch() {
+    if (!this.searchOpen && this.searchQuery.length === 0) return
+    this.searchOpen = false
+    this.searchQuery = ''
+    this.searchIndex = -1
+    this.touch(false)
+  }
+
+  /** @param {string} value */
+  setSearchQuery(value) {
+    const next = String(value ?? '')
+    if (this.searchQuery === next) return
+    this.searchQuery = next
+    this.searchIndex = -1
+    this.touch(false)
+  }
+
+  /**
+   * Whether a card's title, question, answer or note contains the query.
+   * @param {object} card
+   * @param {string} [query]
+   * @returns {boolean}
+   */
+  cardMatchesSearch(card, query = this.searchQuery) {
+    const needle = String(query ?? '').trim().toLowerCase()
+    if (needle.length === 0 || card === undefined || card === null) return false
+    const haystacks = [cardTitle(card, ''), card.title, card.question, card.content, card.note]
+    return haystacks.some((text) => typeof text === 'string' && text.toLowerCase().includes(needle))
+  }
+
+  /** @returns {Array<object>} cards matching the current search query, in board order. */
+  searchMatches() {
+    const query = this.searchQuery.trim()
+    if (query.length === 0) return []
+    return this.cards.filter((card) => this.cardMatchesSearch(card, query))
+  }
+
+  /** Center one card in the viewport at the current zoom. */
+  centerCard(cardId) {
+    const card = this.cardById(cardId)
+    if (card === undefined) return
+    const zoom = this.viewport.zoom
+    this.board.viewport = {
+      zoom,
+      x: this.size.width / 2 - (card.x + CARD_WIDTH / 2) * zoom,
+      y: this.size.height / 2 - (card.y + CARD_HEIGHT / 2) * zoom,
+    }
+    this.touch(true)
+  }
+
+  /**
+   * Select and center the next (or previous) matching card.
+   * @param {number} direction 1 for next, -1 for previous.
+   */
+  focusSearchMatch(direction = 1) {
+    const matches = this.searchMatches()
+    if (matches.length === 0) return
+    if (this.searchIndex < 0) this.searchIndex = direction >= 0 ? 0 : matches.length - 1
+    else this.searchIndex = (this.searchIndex + direction + matches.length) % matches.length
+    const card = matches[this.searchIndex]
+    this.selection = card.id
+    this.centerCard(card.id)
     this.touch(false)
   }
 

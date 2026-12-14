@@ -1,24 +1,18 @@
 /** Floating canvas chrome: toolbar, zoom, history import, empty state, toast. */
-import { h, useEffect, useRef } from './runtime.js?v=9'
-import { Icon } from './icons.js?v=9'
+import { h, useEffect, useRef } from './runtime.js?v=10'
+import { Icon } from './icons.js?v=10'
 
-function SwitchRow({ icon, label, checked, onChange }) {
+function IconToggle({ icon, label, checked, onChange, t }) {
   return h('button', {
     type: 'button',
-    className: 'dc-tool-button dc-controls-button dc-switch-row',
+    className: 'dc-tool-button dc-controls-button',
     role: 'switch',
     'aria-checked': checked,
-    title: label,
-    onClick: onChange,
-  },
-  h(Icon, { name: icon, size: 15 }),
-  h('span', { className: 'dc-switch-label' }, label),
-  h('span', {
-    className: 'dc-switch',
+    'aria-label': label,
+    title: `${label} · ${checked ? t('toolbar.on') : t('toolbar.off')}`,
     'data-on': checked ? 'true' : 'false',
-    'aria-hidden': true,
-  }, h('span', { className: 'dc-switch-knob' })),
-  )
+    onClick: onChange,
+  }, h(Icon, { name: icon, size: 16 }))
 }
 
 export function CanvasControls({ store, t }) {
@@ -34,63 +28,90 @@ export function CanvasControls({ store, t }) {
       }, h(Icon, { name: 'chevronLeft', size: 16 })),
     )
   }
-  return h('div', { className: 'dc-controls', role: 'toolbar', 'aria-label': t('app.title') },
-    h('div', { className: 'dc-controls-brand' },
-      h('div', { className: 'dc-brand-mark' }, h(Icon, { name: 'spark', size: 16 })),
-      h('div', { className: 'dc-controls-brand-text' }, t('app.title')),
-      h('button', {
-        type: 'button',
-        className: 'dc-icon-button dc-controls-collapse',
-        title: t('controls.collapse'),
-        'aria-label': t('controls.collapse'),
-        onClick: () => store.setControlsOpen(false),
-      }, h(Icon, { name: 'chevronRight', size: 15 })),
-    ),
+  const importing = store.importing || store.importLoading
+  return h('div', {
+    className: 'dc-controls',
+    role: 'toolbar',
+    'aria-label': t('app.title'),
+    'aria-orientation': 'vertical',
+  },
+    h('button', {
+      type: 'button',
+      className: 'dc-icon-button dc-controls-collapse',
+      title: t('controls.collapse'),
+      'aria-label': t('controls.collapse'),
+      onClick: () => store.setControlsOpen(false),
+    }, h(Icon, { name: 'chevronRight', size: 15 })),
     h('div', { className: 'dc-controls-sep' }),
     h('button', {
       type: 'button',
       className: 'dc-tool-button dc-controls-button',
-      title: t('toolbar.import'),
+      title: importing ? t('toolbar.importing') : t('toolbar.import'),
       'aria-label': t('toolbar.import'),
-      disabled: store.importing || store.importLoading,
+      disabled: importing,
       onClick: () => store.openImportDialog(),
-    }, h(Icon, { name: 'download', size: 15 }), h('span', null, store.importLoading || store.importing ? t('toolbar.importing') : t('toolbar.import'))),
+    }, importing
+      ? h('span', { className: 'dc-spinner', style: { width: '14px', height: '14px' }, 'aria-hidden': true })
+      : h(Icon, { name: 'download', size: 16 })),
     h('button', {
       type: 'button',
       className: 'dc-tool-button dc-controls-button',
+      title: t('toolbar.note'),
+      'aria-label': t('toolbar.note'),
       onClick: () => store.addNote(),
-    }, h(Icon, { name: 'note', size: 15 }), h('span', null, t('toolbar.note'))),
-    h(SwitchRow, {
+    }, h(Icon, { name: 'note', size: 16 })),
+    h('button', {
+      type: 'button',
+      className: 'dc-tool-button dc-controls-button',
+      title: t('search.open'),
+      'aria-label': t('search.open'),
+      'aria-expanded': store.searchOpen,
+      'data-on': store.searchOpen ? 'true' : 'false',
+      onClick: () => {
+        if (store.searchOpen) store.closeSearch()
+        else store.openSearch()
+      },
+    }, h(Icon, { name: 'search', size: 16 })),
+    h('div', { className: 'dc-controls-sep' }),
+    h(IconToggle, {
       icon: 'collapse',
       label: t('toolbar.collapseAll'),
       checked: store.collapseAll,
       onChange: () => store.setCollapseAll(!store.collapseAll),
+      t,
     }),
-    h(SwitchRow, {
+    h(IconToggle, {
       icon: 'grid',
       label: t('toolbar.snap'),
       checked: store.snapToGrid,
       onChange: () => store.setSnapToGrid(!store.snapToGrid),
+      t,
     }),
-    h('button', {
-      type: 'button',
-      className: 'dc-tool-button dc-controls-button',
-      onClick: () => store.fit(),
-    }, h(Icon, { name: 'fit', size: 15 }), h('span', null, t('toolbar.fit'))),
-    h('button', {
-      type: 'button',
-      className: 'dc-tool-button dc-controls-button',
-      onClick: () => store.setHelpOpen(!store.helpOpen),
-    }, h(Icon, { name: 'help', size: 15 }), h('span', null, t('toolbar.help'))),
     h('div', { className: 'dc-controls-sep' }),
+    h('button', {
+      type: 'button',
+      className: 'dc-tool-button dc-controls-button',
+      title: t('toolbar.fit'),
+      'aria-label': t('toolbar.fit'),
+      onClick: () => store.fit(),
+    }, h(Icon, { name: 'fit', size: 16 })),
+    h('button', {
+      type: 'button',
+      className: 'dc-tool-button dc-controls-button',
+      title: t('toolbar.help'),
+      'aria-label': t('toolbar.help'),
+      'aria-expanded': store.helpOpen,
+      'data-on': store.helpOpen ? 'true' : 'false',
+      onClick: () => store.setHelpOpen(!store.helpOpen),
+    }, h(Icon, { name: 'help', size: 16 })),
     h('div', { className: 'dc-controls-zoom', role: 'group', 'aria-label': 'Zoom' },
       h('button', {
         type: 'button',
         className: 'dc-icon-button',
-        title: t('toolbar.zoomOut'),
-        'aria-label': t('toolbar.zoomOut'),
-        onClick: () => store.zoomBy(0.85),
-      }, h(Icon, { name: 'minus', size: 15 })),
+        title: t('toolbar.zoomIn'),
+        'aria-label': t('toolbar.zoomIn'),
+        onClick: () => store.zoomBy(1.18),
+      }, h(Icon, { name: 'plus', size: 15 })),
       h('button', {
         type: 'button',
         className: 'dc-zoom-value',
@@ -100,10 +121,10 @@ export function CanvasControls({ store, t }) {
       h('button', {
         type: 'button',
         className: 'dc-icon-button',
-        title: t('toolbar.zoomIn'),
-        'aria-label': t('toolbar.zoomIn'),
-        onClick: () => store.zoomBy(1.18),
-      }, h(Icon, { name: 'plus', size: 15 })),
+        title: t('toolbar.zoomOut'),
+        'aria-label': t('toolbar.zoomOut'),
+        onClick: () => store.zoomBy(0.85),
+      }, h(Icon, { name: 'minus', size: 15 })),
     ),
     store.helpOpen ? h('div', { className: 'dc-help-popover', role: 'dialog' },
       h('div', { className: 'dc-help-title' }, t('toolbar.helpTitle')),
@@ -114,6 +135,80 @@ export function CanvasControls({ store, t }) {
         onClick: () => store.setHelpOpen(false),
       }, t('common.close')),
     ) : null,
+  )
+}
+
+export function SearchBar({ store, t }) {
+  const inputRef = useRef(null)
+  useEffect(() => {
+    if (!store.searchOpen) return
+    const input = inputRef.current
+    if (input !== null) {
+      input.focus()
+      input.select()
+    }
+  }, [store.searchOpen])
+
+  if (!store.searchOpen) return null
+  const query = store.searchQuery
+  const matches = store.searchMatches()
+  const hasQuery = query.trim().length > 0
+  return h('div', { className: 'dc-search', role: 'search' },
+    h(Icon, { name: 'search', size: 15, className: 'dc-search-icon' }),
+    h('input', {
+      ref: inputRef,
+      type: 'text',
+      className: 'dc-search-input',
+      value: query,
+      placeholder: t('search.placeholder'),
+      'aria-label': t('search.placeholder'),
+      autoComplete: 'off',
+      spellCheck: false,
+      onChange: (event) => store.setSearchQuery(event.target.value),
+      onKeyDown: (event) => {
+        if (event.isComposing) return
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          event.stopPropagation()
+          store.focusSearchMatch(event.shiftKey ? -1 : 1)
+          return
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          store.closeSearch()
+          return
+        }
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          store.focusSearchMatch(1)
+          return
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          store.focusSearchMatch(-1)
+        }
+      },
+    }),
+    hasQuery
+      ? h('span', { className: 'dc-search-count' }, matches.length === 0
+        ? t('search.none')
+        : t('search.count', { count: matches.length }))
+      : null,
+    h('button', {
+      type: 'button',
+      className: 'dc-icon-button dc-search-close',
+      title: hasQuery ? t('search.clear') : t('search.close'),
+      'aria-label': hasQuery ? t('search.clear') : t('search.close'),
+      onClick: () => {
+        if (hasQuery) {
+          store.setSearchQuery('')
+          inputRef.current?.focus()
+        } else {
+          store.closeSearch()
+        }
+      },
+    }, h(Icon, { name: 'close', size: 14 })),
   )
 }
 

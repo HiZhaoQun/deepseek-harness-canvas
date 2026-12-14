@@ -1,11 +1,11 @@
 /**
  * Localized copy for Canvas mode.
  */
-import { useSyncExternalStore } from './runtime.js?v=9'
+import { useSyncExternalStore } from './runtime.js?v=10'
 
 // Versioned namespace: new keys must not be resolved from an older cached
 // registration of the same namespace.
-export const UI_NS = 'deepseekCanvasUiV4'
+export const UI_NS = 'deepseekCanvasUiV5'
 
 const EN = {
   'app.title': 'DeepSeek Canvas',
@@ -24,14 +24,16 @@ const EN = {
   'controls.collapse': 'Collapse controls',
   'controls.expand': 'Expand controls',
   'toolbar.helpTitle': 'Canvas mode',
-  'toolbar.helpBody': 'Use the normal input box below. Select a card first to continue from that point; the answer becomes a child card. With no card selected, drag or use the wheel anywhere — even on a card — to pan the canvas. Select text inside a selected card to quote it. Ctrl/⌘ + wheel zooms. Cards are collapsed by default; collapsed cards skip live streaming so the board stays smooth. Magnetic grid lines up new and dropped cards.',
+  'toolbar.helpBody': 'Use the input box below. Select a card first to continue from it; with nothing selected, drag anywhere to pan and Ctrl/⌘ + wheel to zoom. Select text in a card or use “Quote card” to quote it. The right rail controls import, notes, search, collapse/snap, fit, help and zoom.',
+  'toolbar.on': 'On',
+  'toolbar.off': 'Off',
   'toolbar.zoomIn': 'Zoom in',
   'toolbar.zoomOut': 'Zoom out',
   'toolbar.zoomReset': 'Reset zoom to 100%',
   'zoom.fit': 'Fit',
 
   'empty.title': 'Start from a question',
-  'empty.desc': 'Canvas mode turns the normal conversation into connected cards. Type in the input box below to create a root card, or select an existing card to continue from it. Importing history is optional.',
+  'empty.desc': 'Type in the input box below to start, or select a card first to build on it. You can also import earlier turns.',
   'empty.importRecent': 'Import recent chat',
   'empty.importAll': 'Import full history',
   'import.title': 'Import conversations',
@@ -46,6 +48,12 @@ const EN = {
   'import.confirm': 'Import selected ({count})',
   'import.importing': 'Importing…',
   'import.cancel': 'Cancel',
+  'search.open': 'Search cards',
+  'search.placeholder': 'Search cards…',
+  'search.count': '{count} matches',
+  'search.none': 'No matches',
+  'search.clear': 'Clear search',
+  'search.close': 'Close search',
   'empty.note': 'New note',
 
   'card.answer': 'Answer',
@@ -123,14 +131,16 @@ const ZH = {
   'controls.collapse': '收起控制栏',
   'controls.expand': '展开控制栏',
   'toolbar.helpTitle': '画布模式',
-  'toolbar.helpBody': '直接使用下方原来的输入框。先选中一张卡片，回答会作为它的子卡片；没有选中卡片时，在画布任意位置（包括卡片上）拖拽或滚动滚轮都会平移画布。在选中的卡片中选中文字会自动引用到输入框。Ctrl/⌘ + 滚轮缩放。卡片默认全部折叠；折叠的卡片不渲染流式回答，画面更流畅。开启网格磁吸后，新建和拖动后的卡片会吸附到预设网格。',
+  'toolbar.helpBody': '直接使用下方输入框。选中卡片再提问，回答会成为它的子卡片；未选中时在画布任意位置拖拽平移，Ctrl/⌘ + 滚轮缩放。在卡片中选中文字或点“引用卡片”即可引用；右侧按钮控制导入、笔记、搜索、折叠/磁吸与缩放。',
+  'toolbar.on': '开',
+  'toolbar.off': '关',
   'toolbar.zoomIn': '放大',
   'toolbar.zoomOut': '缩小',
   'toolbar.zoomReset': '恢复 100%',
   'zoom.fit': '适应',
 
   'empty.title': '从一个问题开始',
-  'empty.desc': '画布模式把普通对话变成相互连接的卡片。直接在下方输入框提问会创建根卡片；选中已有卡片再提问，回答会成为它的子卡片。历史对话可以按需导入。',
+  'empty.desc': '在下方输入框提问即可开始；先选中卡片再提问，回答会成为它的子卡片。也可以导入历史对话。',
   'empty.importRecent': '导入最近对话',
   'empty.importAll': '导入全部历史',
   'import.title': '导入对话',
@@ -145,6 +155,12 @@ const ZH = {
   'import.confirm': '导入所选（{count}）',
   'import.importing': '正在导入…',
   'import.cancel': '取消',
+  'search.open': '搜索卡片',
+  'search.placeholder': '搜索卡片…',
+  'search.count': '{count} 个匹配',
+  'search.none': '没有匹配',
+  'search.clear': '清空搜索',
+  'search.close': '关闭搜索',
   'empty.note': '新建笔记',
 
   'card.answer': '回答',
