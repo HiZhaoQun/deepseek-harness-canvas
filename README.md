@@ -3,6 +3,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.1.0-green.svg)](package.json)
 [![DSH Bundle](https://img.shields.io/badge/DeepSeek%20Harness-Bundle-4d6bfe.svg)](package.json)
+[![dsh-plugin topic](https://img.shields.io/badge/dsh--plugin-topic-181717?logo=github)](https://github.com/topics/dsh-plugin)
 
 DeepSeek Harness Canvas 是一个将普通对话变成无限卡片树的 DeepSeek Harness 插件。
 
@@ -170,6 +171,8 @@ localStorage["deepseek-canvas:v1:<sessionId>"]
 ## 宣传片
 
 63 秒演示视频：[harness-canvas-promo.mp4](https://github.com/HiZhaoQun/deepseek-harness-canvas/releases/download/v1.1.0/harness-canvas-promo.mp4)（1920×1080，无音轨，可自行配乐或配音）。分镜、字幕与可复现的渲染管线见 [promo/README.md](promo/README.md)。
+
+各平台的发布文案见 [promo/announcement.md](promo/announcement.md)。
 
 ![宣传片封面：把对话，变成一张会生长的卡片树](promo/poster.jpg)
 
