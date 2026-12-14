@@ -1,4 +1,4 @@
-# Render the promo video: drive headless Edge over CDP for frame-accurate CSS
+﻿# Render the promo video: drive headless Edge over CDP for frame-accurate CSS
 # animation, then encode the JPEG frames with ffmpeg.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -8,7 +8,7 @@ $node = 'C:\Users\HiZhaoQun\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\n
 $ffmpeg = 'C:\ProgramData\chocolatey\bin\ffmpeg.exe'
 
 $fps = 30
-$duration = 58
+$duration = 63
 $port = 9224
 $frames = Join-Path $promo 'frames'
 $out = Join-Path $promo 'harness-canvas-promo.mp4'
@@ -44,3 +44,4 @@ try {
 finally {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 }
+

@@ -167,6 +167,12 @@ localStorage["deepseek-canvas:v1:<sessionId>"]
 - 画布数据保存在当前浏览器；清除站点数据会丢失画布。
 - 当前没有云同步、协作、导出或分支上下文隔离。
 
+## 宣传片
+
+63 秒演示视频：[harness-canvas-promo.mp4](https://github.com/HiZhaoQun/deepseek-harness-canvas/releases/download/v1.1.0/harness-canvas-promo.mp4)（1920×1080，无音轨，可自行配乐或配音）。分镜、字幕与可复现的渲染管线见 [promo/README.md](promo/README.md)。
+
+![宣传片封面：把对话，变成一张会生长的卡片树](promo/poster.jpg)
+
 ## 参与贡献
 
 - 发现 Bug 或有功能建议：提交 [Issue](https://github.com/HiZhaoQun/deepseek-harness-canvas/issues)。
