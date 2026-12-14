@@ -1,9 +1,9 @@
 # 发布文案
 
-用于 B 站 / 抖音 / 小红书 / 知乎 / 微信公众号 / DeepSeek Harness Discord 与 Discussions。按平台挑一段，配 `promo/poster.jpg` 和 63 秒宣传片。
+用于 B 站 / 抖音 / 小红书 / 知乎 / 微信公众号 / DeepSeek Harness Discord 与 Discussions。按平台挑一段，配 `promo/poster.jpg` 和 90 秒宣传片（大肥鱼配音、浅色可爱风）。
 
 - 仓库：https://github.com/HiZhaoQun/deepseek-harness-canvas
-- 宣传片（63s，1080p）：https://github.com/HiZhaoQun/deepseek-harness-canvas/releases/download/v1.1.0/harness-canvas-promo.mp4
+- 宣传片（90s，1080p，大肥鱼配音）：https://github.com/HiZhaoQun/deepseek-harness-canvas/releases/download/v1.1.0/harness-canvas-promo.mp4
 - 安装：`git clone https://github.com/HiZhaoQun/deepseek-harness-canvas.git`，Harness 插件管理 → 安装本地 Bundle → 打开「画布」
 
 ## 一句话版（B 站简介 / 微博 / 小红书标题）

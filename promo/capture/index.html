@@ -237,6 +237,13 @@
       store.touch()
       await waitFrames()
     },
+    async note() {
+      const store = storeOf()
+      resetView(store)
+      store.setControlsOpen(false)
+      focus('c4', 1.15)
+      await waitFrames()
+    },
   }
 
   window.__demo = {

@@ -170,7 +170,7 @@ localStorage["deepseek-canvas:v1:<sessionId>"]
 
 ## 宣传片
 
-63 秒演示视频：[harness-canvas-promo.mp4](https://github.com/HiZhaoQun/deepseek-harness-canvas/releases/download/v1.1.0/harness-canvas-promo.mp4)（1920×1080，无音轨，可自行配乐或配音）。分镜、字幕与可复现的渲染管线见 [promo/README.md](promo/README.md)。
+90 秒演示视频（浅色可爱风，大肥鱼配音）：[harness-canvas-promo.mp4](https://github.com/HiZhaoQun/deepseek-harness-canvas/releases/download/v1.1.0/harness-canvas-promo.mp4)（1920×1080，含配音与轻背景音乐）。分镜、字幕与可复现的渲染管线见 [promo/README.md](promo/README.md)。
 
 各平台的发布文案见 [promo/announcement.md](promo/announcement.md)。
 

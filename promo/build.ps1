@@ -1,4 +1,4 @@
-﻿# Render the promo video: drive headless Edge over CDP for frame-accurate CSS
+# Render the promo video: drive headless Edge over CDP for frame-accurate CSS
 # animation, then encode the JPEG frames with ffmpeg.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -8,10 +8,15 @@ $node = 'C:\Users\HiZhaoQun\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\n
 $ffmpeg = 'C:\ProgramData\chocolatey\bin\ffmpeg.exe'
 
 $fps = 30
-$duration = 63
+$timeline = Get-Content (Join-Path $promo 'timeline.js') -Raw -Encoding UTF8
+$duration = [double]([regex]::Match($timeline, '"total":\s*([0-9.]+)').Groups[1].Value)
 $port = 9224
 $frames = Join-Path $promo 'frames'
 $out = Join-Path $promo 'harness-canvas-promo.mp4'
+$videoOnly = Join-Path $promo 'tmp\video-only.mp4'
+$music = Join-Path $promo 'audio\mix.wav'
+if (-not (Test-Path $music)) { throw "missing $music - run promo/make_audio.py first" }
+New-Item -ItemType Directory -Force -Path (Join-Path $promo 'tmp') | Out-Null
 
 if (Test-Path $frames) { Remove-Item $frames -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $frames | Out-Null
@@ -35,8 +40,11 @@ try {
   & $ffmpeg -y -hide_banner -loglevel error -framerate $fps -i (Join-Path $frames '%05d.jpg') `
     -vf "scale=in_range=full:out_range=limited:flags=lanczos,format=yuv420p" `
     -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv `
-    -c:v libx264 -preset slow -crf 18 -movflags +faststart -an $out
-  if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed with exit code $LASTEXITCODE" }
+    -c:v libx264 -preset slow -crf 18 -movflags +faststart -an $videoOnly
+  if ($LASTEXITCODE -ne 0) { throw "ffmpeg video failed with exit code $LASTEXITCODE" }
+  & $ffmpeg -y -hide_banner -loglevel error -i $videoOnly -i $music `
+    -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart $out
+  if ($LASTEXITCODE -ne 0) { throw "ffmpeg mux failed with exit code $LASTEXITCODE" }
 
   $file = Get-Item $out
   Write-Host ("DONE {0} {1:N2} MB" -f $file.Name, ($file.Length / 1MB))
@@ -44,4 +52,3 @@ try {
 finally {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 }
-

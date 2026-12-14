@@ -11,7 +11,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.argv[2] ?? 9340)
 const OUT = path.join(HERE, 'out')
 const URL_PAGE = process.argv[3] ?? 'http://127.0.0.1:8765/promo/capture/index.html'
-const STATES = ['tiles', 'branch', 'expanded', 'drag', 'reader', 'search', 'import']
+const STATES = ['tiles', 'branch', 'expanded', 'drag', 'reader', 'search', 'import', 'note']
 
 const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
 const target = list.find((t) => t.type === 'page')
